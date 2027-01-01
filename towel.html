@@ -427,8 +427,9 @@
       let autoClose = false;
       // 若在手機 LINE 群組內透過 LIFF 開啟 → 自動用填表人 LINE 發送回報訊息到群組（0 則數）
       if (res.lineMessage && liffReady && liff.isInClient()) {
+        const finalMsg = res.lineMessage.replace("🧺", "📋");
         try {
-          await liff.sendMessages([{ type: "text", text: res.lineMessage }]);
+          await liff.sendMessages([{ type: "text", text: finalMsg }]);
           autoClose = true;
         } catch (liffErr) {
           console.warn("毛巾 LIFF 自動傳訊略過：", liffErr);
