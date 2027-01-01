@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>毛巾數量填寫系統</title>
+  <!-- LINE LIFF SDK -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; touch-action: manipulation; background-color: #f7f9fc; }
+
+    body { font-family: Arial, "Microsoft JhengHei", sans-serif; font-size: 35px; padding: 6px; color: #333; max-width: 950px; margin: 0 auto; position: relative; }
+
+    h2 { font-size: 52px; text-align: center; color: #1a73e8; margin-bottom: 24px; margin-top: 80px; font-weight: bold; }
+
+    .section { background: white; padding: 26px 14px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 20px; border: 2px solid #e1e4e8; }
+
+    .label-title { font-weight: bold; margin-bottom: 18px; display: block; font-size: 42px; color: #1a202c; line-height: 1.4; }
+
+    input[type="number"] { width: 100%; padding: 22px 20px; border: 3px solid #cbd5e0; border-radius: 12px; font-size: 54px; font-weight: bold; text-align: left; background-color: #fff; color: #1a73e8; transition: all 0.2s; -webkit-appearance: none; }
+    input[type="number"]::placeholder { font-size: 40px; font-weight: normal; color: #a0aec0; }
+    input[type="number"]:focus { border-color: #1a73e8; background-color: #f0f7ff; outline: none; }
+
+    .calendar-container { border: 3px solid #cbd5e0; border-radius: 12px; padding: 8px; background: #f8fafc; width: 100%; }
+
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 16px; font-size: 2.8rem; color: #2c3e50; }
+    .calendar-header button { background: #edf2f7; color: #2c3e50; border: 2px solid #cbd5e0; padding: 12px 28px; border-radius: 10px; cursor: pointer; font-size: 2.8rem; font-weight: bold; }
+    .calendar-header button:active { background: #e2e8f0; }
+
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 4px; }
+
+    .weekday { font-weight: bold; color: #4a5568; font-size: 2.1rem; padding: 6px 0; }
+
+    .day-cell { padding: 14px 0; cursor: pointer; border-radius: 12px; font-size: 2.9rem; font-weight: 700; user-select: none; background: #ffffff; border: 2px solid #e2e8f0; color: #2d3748; }
+    .day-cell:not(.empty):active { background-color: #e3f2fd; }
+    .day-cell.selected-range { background-color: #1a73e8 !important; color: white !important; font-weight: bold; box-shadow: 0 4px 10px rgba(26, 115, 232, 0.4); border-color: #1a73e8; }
+    .day-cell.empty { cursor: default; background: transparent; border-color: transparent; }
+
+    .selected-display { margin-top: 16px; font-size: 2.3rem; color: #1a73e8; font-weight: bold; text-align: center; background: #e8f0fe; padding: 20px; border-radius: 12px; border: 3px dashed #1a73e8; }
+
+    .submit-btn { background-color: #1a73e8; color: white; font-size: 46px; font-weight: bold; width: 100%; padding: 26px; border: none; border-radius: 20px; cursor: pointer; box-shadow: 0 8px 16px rgba(26,115,232,0.3); margin-top: 15px; margin-bottom: 40px; transition: all 0.2s; }
+    .submit-btn:active:not(:disabled) { transform: scale(0.97); }
+    .submit-btn:disabled { background-color: #cbd5e0; color: #718096; cursor: not-allowed; box-shadow: none; }
+
+    /* ==================== 全螢幕氣球動畫提示層 ==================== */
+    .success-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(26, 115, 232, 0.95);
+      z-index: 3000;
+      display: none;
+      overflow: hidden;
+    }
+
+    .success-text {
+      position: absolute;
+      top: 45%; left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-size: 58px;
+      font-weight: bold;
+      text-align: center;
+      width: 90%;
+      line-height: 1.6;
+      text-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 3100;
+    }
+
+    .balloon {
+      position: absolute;
+      bottom: -150px;
+      width: 75px;
+      height: 90px;
+      border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+      animation: flyUp 2s ease-in-out forwards;
+      opacity: 0.9;
+    }
+    .balloon::after {
+      content: "";
+      position: absolute;
+      bottom: -6px; left: 50%;
+      transform: translateX(-50%);
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 8px solid inherit;
+    }
+    .balloon-string {
+      position: absolute;
+      bottom: -45px; left: 50%;
+      width: 2px; height: 45px;
+      background-color: rgba(255, 255, 255, 0.6);
+    }
+
+    @keyframes flyUp {
+      0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      100% { transform: translateY(-120vh) rotate(10deg); opacity: 0; }
+    }
+
+    /* 右上角選單樣式 */
+    .menu-btn {
+      position: absolute;
+      top: 12px;
+      right: 6px;
+      background: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 16px 22px;
+      font-size: 46px;
+      cursor: pointer;
+      z-index: 1001;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .menu-btn:active { background: #1557b0; }
+
+    .sidebar-menu {
+      position: fixed;
+      top: 0;
+      right: -360px;
+      width: 340px;
+      height: 100%;
+      background: #ffffff;
+      box-shadow: -4px 0 12px rgba(0,0,0,0.15);
+      z-index: 1002;
+      transition: right 0.3s ease;
+      padding: 24px;
+      overflow-y: auto;
+    }
+    .sidebar-menu.active { right: 0; }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      font-size: 44px;
+      color: #718096;
+      cursor: pointer;
+      float: right;
+      margin-bottom: 24px;
+    }
+
+    .menu-title {
+      font-size: 36px;
+      font-weight: bold;
+      color: #1a202c;
+      margin-top: 50px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #edf2f7;
+      padding-bottom: 10px;
+    }
+
+    .menu-item {
+      display: block;
+      padding: 16px 20px;
+      color: #4a5568;
+      text-decoration: none;
+      font-size: 32px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+      transition: background 0.2s;
+    }
+    .menu-item:hover, .menu-item:active {
+      background: #e8f0fe;
+      color: #1a73e8;
+    }
+
+    .menu-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.4);
+      z-index: 1000;
+      display: none;
+    }
+    .menu-overlay.active { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- 全螢幕漂亮動畫提示層 -->
+  <div id="successAnimOverlay" class="success-overlay">
+    <div id="successAnimText" class="success-text">資料提交成功</div>
+  </div>
+
+  <button type="button" class="menu-btn" onclick="toggleMenu(true)">☰</button>
+
+  <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu(false)"></div>
+
+  <nav class="sidebar-menu" id="sidebarMenu">
+    <button type="button" class="close-btn" onclick="toggleMenu(false)">✕</button>
+    <div class="menu-title">系統跳轉導覽</div>
+    <a href="javascript:void(0)" onclick="toggleMenu(false)" class="menu-item">毛巾數量填寫（目前頁面）</a>
+    <a href="https://liff.line.me/2013513639-lJ4u0iiH" class="menu-item">出缺勤登記</a>
+  </nav>
+
+  <form id="towelForm" onsubmit="submitForm(event)">
+    <h2>毛巾數量填寫系統</h2>
+
+    <div class="section">
+      <label class="label-title">第一步：選擇填寫週期 (六至五為一週)</label>
+      <div class="calendar-container">
+        <div class="calendar-header">
+          <button type="button" onclick="changeMonth(-1)">◀</button>
+          <span id="monthYearTitle"></span>
+          <button type="button" onclick="changeMonth(1)">▶</button>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+      <div class="selected-display" id="rangeDisplay">尚未選擇週期</div>
+      <input type="hidden" id="rangeText" name="rangeText" required>
+    </div>
+
+    <div class="section" id="sectionBig">
+      <label class="label-title" for="bigTowel">第二步：大毛巾數量 (條)</label>
+      <input type="number" id="bigTowel" name="bigTowel" min="0" placeholder="請點此輸入數量" inputmode="numeric" required>
+    </div>
+
+    <div class="section" id="sectionSmall">
+      <label class="label-title" for="smallTowel">第三步：小毛巾數量 (條)</label>
+      <input type="number" id="smallTowel" name="smallTowel" min="0" placeholder="請點此輸入數量" inputmode="numeric" required>
+    </div>
+
+    <button type="button" class="submit-btn" id="subBtn" onclick="submitForm(event)" disabled>確認送出資料</button>
+  </form>
+
+<script>
+  // ==================== ⭐ 設定區 ====================
+  const LIFF_ID = "PENDING_TOWEL_LIFF_ID"; // 待填入毛巾專用 LIFF ID
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzu7yhtYfZv6qKp4LyHRHXKoU0RK07ZyrJcTKvPs1b872Nh9YvoAy1d7gkqU9R9MaGm/exec";
+  // ==================================================
+
+  let liffReady = false;
+  let currentNavDate = new Date();
+  let selectedWeekStart = null;
+  let selectedWeekEnd = null;
+
+  const weekdays = ['六', '日', '一', '二', '三', '四', '五'];
+
+  async function initCalendar() {
+    renderCalendar();
+    setupKeyboardScrollFix();
+
+    if (LIFF_ID && LIFF_ID !== "PENDING_TOWEL_LIFF_ID") {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        liffReady = true;
+      } catch (err) {
+        console.warn("毛巾 LIFF 初始化略過或失敗：", err);
+      }
+    }
+  }
+
+  function toggleMenu(open) {
+    document.getElementById('sidebarMenu').classList.toggle('active', open);
+    document.getElementById('menuOverlay').classList.toggle('active', open);
+  }
+
+  function setupKeyboardScrollFix() {
+    const inputs = document.querySelectorAll('input[type="number"]');
+    inputs.forEach(input => {
+      input.addEventListener('focus', function() {
+        setTimeout(() => {
+          this.closest('.section').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 300);
+      });
+    });
+  }
+
+  function changeMonth(direction) {
+    currentNavDate.setMonth(currentNavDate.getMonth() + direction);
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    const title = document.getElementById('monthYearTitle');
+    grid.innerHTML = '';
+
+    const year = currentNavDate.getFullYear();
+    const month = currentNavDate.getMonth();
+    title.innerText = `${year}年 ${month + 1}月`;
+
+    weekdays.forEach(day => {
+      const el = document.createElement('div');
+      el.className = 'weekday';
+      el.innerText = day;
+      grid.appendChild(el);
+    });
+
+    const firstDayOfMonth = new Date(year, month, 1);
+    const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+
+    let startOffset = firstDayOfMonth.getDay() + 1;
+    if (startOffset === 7) startOffset = 0;
+
+    for (let i = 0; i < startOffset; i++) {
+      const emptyCell = document.createElement('div');
+      emptyCell.className = 'day-cell empty';
+      grid.appendChild(emptyCell);
+    }
+
+    for (let day = 1; day <= lastDayOfMonth; day++) {
+      const cellDate = new Date(year, month, day);
+      const cell = document.createElement('div');
+      cell.className = 'day-cell';
+      cell.innerText = day;
+
+      if (selectedWeekStart && selectedWeekEnd && cellDate >= selectedWeekStart && cellDate <= selectedWeekEnd) {
+        cell.classList.add('selected-range');
+      }
+
+      cell.onclick = () => selectWeekOfDate(cellDate);
+      grid.appendChild(cell);
+    }
+  }
+
+  function selectWeekOfDate(date) {
+    const dayOfWeek = date.getDay();
+    let diffToSaturday = dayOfWeek === 6 ? 0 : -(dayOfWeek + 1);
+
+    const sat = new Date(date);
+    sat.setDate(date.getDate() + diffToSaturday);
+    sat.setHours(0, 0, 0, 0);
+
+    const fri = new Date(sat);
+    fri.setDate(sat.getDate() + 6);
+    fri.setHours(23, 59, 59, 999);
+
+    selectedWeekStart = sat;
+    selectedWeekEnd = fri;
+
+    const formatDate = (d) => {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}/${mm}/${dd}`;
+    };
+
+    const rangeStr = `${formatDate(sat)}-${formatDate(fri)}`;
+    document.getElementById('rangeDisplay').innerText = `已選：${rangeStr}`;
+    document.getElementById('rangeText').value = rangeStr;
+    document.getElementById('subBtn').disabled = false;
+
+    renderCalendar();
+  }
+
+  /* 動態生成氣球並執行飛出動畫 */
+  function playSuccessAnimation(textMessage, autoCloseLiff) {
+    const overlay = document.getElementById('successAnimOverlay');
+    document.getElementById('successAnimText').innerText = textMessage;
+
+    const existingBalloons = overlay.querySelectorAll('.balloon');
+    existingBalloons.forEach(b => b.remove());
+
+    overlay.style.display = 'block';
+
+    const balloonColors = ['#ff4757', '#ffa502', '#2ed573', '#1e90ff', '#9b59b6', '#ff6b81'];
+
+    for (let i = 0; i < 12; i++) {
+      const balloon = document.createElement('div');
+      balloon.className = 'balloon';
+
+      const randomColor = balloonColors[Math.floor(Math.random() * balloonColors.length)];
+      balloon.style.backgroundColor = randomColor;
+      balloon.style.borderTopColor = randomColor;
+      balloon.style.left = (5 + Math.random() * 80) + '%';
+
+      const duration = 1.5 + Math.random() * 1.0;
+      const delay = Math.random() * 0.4;
+      balloon.style.animationDuration = duration + 's';
+      balloon.style.animationDelay = delay + 's';
+
+      const string = document.createElement('div');
+      string.className = 'balloon-string';
+      balloon.appendChild(string);
+
+      overlay.appendChild(balloon);
+    }
+
+    setTimeout(() => {
+      overlay.style.display = 'none';
+      if (autoCloseLiff && liffReady && liff.isInClient()) {
+        liff.closeWindow();
+      }
+    }, 2000);
+  }
+
+  async function submitForm(e) {
+    e.preventDefault();
+    const rangeVal = document.getElementById('rangeText').value;
+    if (!rangeVal) {
+      alert('請先選擇填寫週期！');
+      return;
+    }
+
+    const subBtn = document.getElementById('subBtn');
+    const originalBtnText = subBtn.innerText;
+    subBtn.disabled = true;
+    subBtn.innerText = '資料寫入中...';
+
+    const bigTowelValue = document.getElementById('bigTowel').value || 0;
+    const smallTowelValue = document.getElementById('smallTowel').value || 0;
+
+    const formData = {
+      rangeText: rangeVal,
+      bigTowel: bigTowelValue,
+      smallTowel: smallTowelValue
+    };
+
+    try {
+      const response = await fetch(GAS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "processForm", formData: formData })
+      });
+      const res = await response.json();
+
+      if (!res || !res.success) {
+        throw new Error(res ? res.error : "後端未回傳成功");
+      }
+
+      document.getElementById('bigTowel').value = '';
+      document.getElementById('smallTowel').value = '';
+
+      let autoClose = false;
+      // 若在手機 LINE 群組內透過 LIFF 開啟 → 自動用填表人 LINE 發送回報訊息到群組（0 則數）
+      if (res.lineMessage && liffReady && liff.isInClient()) {
+        try {
+          await liff.sendMessages([{ type: "text", text: res.lineMessage }]);
+          autoClose = true;
+        } catch (liffErr) {
+          console.warn("毛巾 LIFF 自動傳訊略過：", liffErr);
+        }
+      }
+
+      playSuccessAnimation(autoClose ? "資料提交成功\n已自動回報群組！" : (res.message || "資料提交成功！"), autoClose);
+    } catch (err) {
+      alert('❌ 發生錯誤：' + err.message);
+    } finally {
+      subBtn.innerText = originalBtnText;
+      subBtn.disabled = false;
+    }
+  }
+
+  window.onload = initCalendar;
+</script>
+</body>
+</html>
